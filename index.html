@@ -2,13 +2,7 @@
 <html lang="id" class="h-full bg-slate-50">
 <head>
    
-	<!-- Firebase App (Core SDK) -->
-	<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
-	<!-- Firebase Firestore -->
-	<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
-	
-	<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>   
-    <meta charset="UTF-8">
+	<meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Field Production Engineering - Petrochina International Jabung Ltd (SKKMigas) Budget Monitoring</title>
     
@@ -984,70 +978,70 @@ const YEAR_DATA = {
         let chartPieInstance = null;
 
        
-// 1. Konfigurasi Firebase (ambil dari Console Firebase > Project Settings)
-const firebaseConfig = {
- 	apiKey: "AIzaSyChC9tNjQmh6uesUVR1844Vy3e6PZN8SeM",
-    authDomain: "tamaky11.firebaseapp.com",
-    databaseURL: "https://tamaky11-default-rtdb.asia-southeast1.firebasedatabase.app",
-    projectId: "tamaky11",
-    storageBucket: "tamaky11.firebasestorage.app",
-    messagingSenderId: "296847080290",
-    appId: "1:296847080290:web:a4c0b81d5da76db064ca3b",
-    measurementId: "G-VNPFEKW51C"
-};
-
-// 2. Inisialisasi Firebase & Firestore
-firebase.initializeApp(firebaseConfig);
-const db = firebase.firestore();
+const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbz7YbdCNlfw7sgB_LCphaZ8Rj-R1rBJZyXlt3sRTjWnUNQQf99QjJs6-V8tQ63bXcHKew/exec";
 
 async function saveData() {
-  // Simpan ke localStorage sebagai cache
   localStorage.setItem(`fpe_skkmigas_categories_${currentYear}`, JSON.stringify(categories));
   localStorage.setItem(`fpe_skkmigas_transactions_${currentYear}`, JSON.stringify(transactions));
+  localStorage.setItem("fpe_current_year", String(currentYear));
 
   try {
-    await db.collection("fpe_skkmigas").doc(String(currentYear)).set({
-      categories: categories,
-      transactions: transactions,
-      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    const res = await fetch(APPS_SCRIPT_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({
+        year: String(currentYear),
+        categories,
+        transactions,
+        updatedAt: new Date().toISOString()
+      })
     });
-    console.log("✅ Data berhasil tersimpan di Firebase Firestore!");
+
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const result = await res.json();
+    if (result && result.ok === false) throw new Error(result.error || "Gagal menyimpan ke Google Sheets");
+
+    console.log("✅ Data berhasil tersimpan di Google Sheets via Apps Script!");
+    return true;
   } catch (error) {
-    console.error("❌ Gagal menyimpan data ke Firebase:", error);
-    // Tampilkan toast error
-    showToast('❌ Gagal menyimpan ke Firebase: ' + error.message, 'error');
+    console.error("❌ Gagal menyimpan data ke Google Sheets:", error);
+    showToast("❌ Gagal menyimpan ke Google Sheets: " + error.message, "error");
+    return false;
   }
 }
 
 async function loadData() {
   try {
-    const docRef = db.collection("fpe_skkmigas").doc(String(currentYear));
-    const docSnap = await docRef.get();
+    const url = `${APPS_SCRIPT_URL}?year=${encodeURIComponent(String(currentYear))}`;
+    const res = await fetch(url, { method: "GET" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
-    if (docSnap.exists) {
-      const data = docSnap.data();
-      categories = data.categories || [];
-      transactions = data.transactions || [];
-      console.log(`✅ Data ${currentYear} loaded dari Firestore:`, categories.length, 'categories,', transactions.length, 'transactions');
-    } else {
-      // Firestore kosong, gunakan data kosong (atau data default jika ingin, tapi lebih baik kosong)
-      categories = [];
-      transactions = [];
-      console.log(`ℹ️ Tidak ada data di Firestore untuk tahun ${currentYear}, menggunakan data kosong.`);
-    }
-    // Simpan ke localStorage sebagai cache (opsional)
+    const json = await res.json();
+    if (json && json.ok === false) throw new Error(json.error || "Gagal memuat data dari Google Sheets");
+
+    const payload = json && json.data ? json.data : json;
+    const hasCategories = Array.isArray(payload.categories) && payload.categories.length > 0;
+    const hasTransactions = Array.isArray(payload.transactions);
+
+    categories = hasCategories
+      ? payload.categories
+      : YEAR_DATA[currentYear]
+        ? JSON.parse(JSON.stringify(YEAR_DATA[currentYear].categories))
+        : [];
+    transactions = hasTransactions ? payload.transactions : [];
+
     localStorage.setItem(`fpe_skkmigas_categories_${currentYear}`, JSON.stringify(categories));
     localStorage.setItem(`fpe_skkmigas_transactions_${currentYear}`, JSON.stringify(transactions));
+    localStorage.setItem("fpe_current_year", String(currentYear));
   } catch (error) {
-    console.error("Gagal memuat data dari Firebase, menggunakan data lokal:", error);
-    // Fallback ke localStorage jika error
-    categories = JSON.parse(localStorage.getItem(`fpe_skkmigas_categories_${currentYear}`)) || [];
+    console.error("Gagal memuat data dari Google Sheets, menggunakan data lokal:", error);
+    categories =
+      JSON.parse(localStorage.getItem(`fpe_skkmigas_categories_${currentYear}`)) ||
+      (YEAR_DATA[currentYear] ? JSON.parse(JSON.stringify(YEAR_DATA[currentYear].categories)) : []);
     transactions = JSON.parse(localStorage.getItem(`fpe_skkmigas_transactions_${currentYear}`)) || [];
   }
 
-  if (typeof renderAll === "function") {
-    renderAll();
-  }
+  if (typeof renderAll === "function") renderAll();
 }
 
 // Jalankan loadData saat aplikasi pertama kali dimuat
