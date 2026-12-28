@@ -898,6 +898,8 @@
 
     <script>
 
+const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbz7YbdCNlfw7sgB_LCphaZ8Rj-R1rBJZyXlt3sRTjWnUNQQf99QjJs6-V8tQ63bXcHKew/exec";
+		
  // Global State
 let categories = [];
 let transactions = [];
@@ -908,6 +910,7 @@ let selectedChecklistItems = new Set();
 let currentPage = 1;
 const ITEMS_PER_PAGE = 10; // jumlah transaksi per halaman
 let filteredTransactions = [];
+
 
 		
 // Official SKKMigas Approved Budget 2026 Items (2638111)
@@ -957,9 +960,7 @@ const YEAR_DATA = {
         let chartVsInstance = null;
         let chartPieInstance = null;
 
-       
-const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbz7YbdCNlfw7sgB_LCphaZ8Rj-R1rBJZyXlt3sRTjWnUNQQf99QjJs6-V8tQ63bXcHKew/exec";
-
+     
 async function saveData() {
   localStorage.setItem(`fpe_skkmigas_categories_${currentYear}`, JSON.stringify(categories));
   localStorage.setItem(`fpe_skkmigas_transactions_${currentYear}`, JSON.stringify(transactions));
